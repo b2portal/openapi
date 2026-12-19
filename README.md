@@ -14,7 +14,14 @@ This repository contains OpenAPI specifications for the B2 Portal Developer API.
 
 The `latest` directory contains the current generally available contract for B2 Portal Developer API V1. Use these files to inspect the API, validate an integration, or generate client code.
 
-The public contract includes tenant- and location-scoped RFQ intake, customer account and contact lookup, attachment upload, a list of an RFQ's files with a download for each, synchronized QuickProduct catalog reads, RFQ review context, draft actions, lifecycle webhooks, a CoreBridge user directory, an explicitly authorized push to CoreBridge that can name who CoreBridge credits as Entered by, new contact details for a selected customer account at intake, and a stable reason on refused requests. Push requires the separately granted `corebridge:push` permission and the current review target. Without that permission, an operator performs the push in B2 Portal.
+The Developer API covers RFQ intake, file upload and download, review, draft changes, lifecycle webhooks and authorized pushes to CoreBridge.
+
+Call `GET /rfqs/{rfqId}/platform` for each RFQ. A shop that moved to EVO can still have Classic estimates.
+
+- **Classic** supports account and contact lookup, new contact details at intake, QuickProducts, draft actions and a CoreBridge user directory for push attribution.
+- **EVO** supports company and contact search, customer review, catalog search, line previews and revisions, file attachments and estimate push. Read `GET /rfqs/{rfqId}/evo` for blockers and the current push target.
+
+A push requires the separately granted `corebridge:push` permission and a current target. An operator can also push from B2 Portal.
 
 ## File formats
 
@@ -37,7 +44,8 @@ Developer API keys are created in B2 Portal under **Settings → Developers**. K
 ## Documentation
 
 - [Developer API guide](https://b2portal.com/docs/api)
-- [Interactive API reference](https://b2portal.com/docs/api/reference)
+- [API guides](https://b2portal.com/docs/api/reference)
+- [Endpoint reference](https://b2portal.com/docs/api/endpoints)
 - [Lifecycle webhooks](https://b2portal.com/docs/api/webhooks)
 
 ## License
