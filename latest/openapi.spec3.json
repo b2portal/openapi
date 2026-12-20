@@ -22,7 +22,7 @@
           "Developer API V1"
         ],
         "summary": "List authorized locations",
-        "description": "Returns the currently routable intersection of the key's location grants and live CoreBridge V2 locations.",
+        "description": "Returns the active Classic or EVO locations that this key can access and that can currently receive RFQs. Use the B2 Portal id as locationId.",
         "operationId": "listLocations",
         "security": [
           {
@@ -2731,7 +2731,7 @@
           "Developer API V1"
         ],
         "summary": "Get an EVO RFQ",
-        "description": "Returns an RFQ on CoreBridge EVO as the portal shows it: each line's build summary, holds and stored price; whether its customer can go to EVO or which company or contact to choose; the customer review gate; the files the push sends to the Estimate; the Estimate once pushed; and push readiness with the target an explicit push must name. Reading it may build lines that have no build yet, as opening the RFQ in the portal does. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Returns an RFQ on CoreBridge EVO as the portal shows it: each line's build summary, holds and stored price; whether its customer can go to EVO or which company or contact to choose; the customer review gate; the RFQ’s attached files; the Estimate once pushed; and push readiness with the target an explicit push must name. Reading it may build lines that have no build yet, as opening the RFQ in the portal does. After a push, read estimate.status and push.target here. Reusing an Idempotency-Key replays the original response. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "getEvoRfq",
         "security": [
           {
@@ -2917,7 +2917,7 @@
           "Developer API V1"
         ],
         "summary": "Choose an EVO RFQ's company or contact",
-        "description": "Records which CoreBridge EVO company (when the readiness is choose_company) or contact (choose_contact) the RFQ's customer is. Only an offered option is accepted. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Read GET /rfqs/{rfqId}/evo/customer first. Choose only an option offered for this RFQ. If customer.status is ready, skip this step. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "chooseEvoRfqCustomer",
         "security": [
           {
@@ -3111,7 +3111,7 @@
           "Developer API V1"
         ],
         "summary": "Attach files to an EVO RFQ",
-        "description": "Attaches confirmed uploads to an RFQ before its push; the push uploads every RFQ file to the EVO Estimate's Files. Prepare each with POST /uploads (any new UUID as intakeId, the RFQ's locationId) and confirm it with POST /uploads/{uploadId}/confirm: uploads accept the same types and 10 MB limit as intake files. At most 5 uploads per call; an upload is used once. Refused once the RFQ is pushed. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Attaches confirmed uploads to an RFQ before push. Use POST /uploads with a new intakeId UUID and the RFQ’s locationId, then POST /uploads/{uploadId}/confirm. Intake file types and the 10 MB limit apply. Attach up to five uploads per call and use each upload once. The push attempts to transfer each file to the Estimate. Check files[].status in the push response even when the state is PUSHED. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "attachEvoRfqFiles",
         "security": [
           {
@@ -3208,7 +3208,7 @@
           "Developer API V1"
         ],
         "summary": "Add a line to an EVO RFQ",
-        "description": "Adds a line to an RFQ that has not been pushed, built from an EVO Quick Product or product found with GET /evo/catalog/search, or described in words for B2 to build. Returns the line's build. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Adds a line before push and returns its build. Include both name and source. For a free-text line, set source to null and supply a nonblank name. For a product or Quick Product from GET /evo/catalog/search, send an empty name to use the catalog name or supply a new name. Add material or labor to a line with the add_part edit. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "addEvoRfqLine",
         "security": [
           {
@@ -3305,7 +3305,7 @@
           "Developer API V1"
         ],
         "summary": "Get an EVO line's full build",
-        "description": "Returns one line's complete build as the portal's line builder opens it: its starting point; every component with its fields (materials, machines, labor, lists, sizes, text), add-ons, sections and children; loose material/labor parts with quantities and holds; sale quantity; CoreBridge's price each and total; held fields; and the revision a save must name. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Returns the starting point, component fields, add-ons, sections, children, loose parts, quantities, holds, unit and total prices, and the stored revision. If revision is null, choose a starting point from GET /rfqs/{rfqId}/evo/lines/{lineItemId}/starting-points. Send its startingPoint as change.startingPoint and use expectedRevision 0 for the first save. Include change.edits, even if it is an empty array. If no option fits, review the line in B2 Portal. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "getEvoLineBuild",
         "security": [
           {
@@ -3632,7 +3632,7 @@
           "Developer API V1"
         ],
         "summary": "Preview changes to an EVO line",
-        "description": "Applies unsaved changes to the line and returns the resulting build without storing it. With price live, CoreBridge EVO prices it; with price stored, the price is pending. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Previews a build without saving it. Use price live for CoreBridge EVO pricing or stored for a pending price. A line with no stored build needs change.startingPoint. Its preview returns revision 0. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "previewEvoLine",
         "security": [
           {
@@ -3736,7 +3736,7 @@
           "Developer API V1"
         ],
         "summary": "Save changes to an EVO line",
-        "description": "Saves changes as the line's next revision, exactly as the portal's builder saves them, and returns the saved build priced by CoreBridge. expectedRevision is the build's revision as read; a line changed since is refused. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Saves the next revision and returns the build priced by CoreBridge. For an existing build, send its revision as expectedRevision. If revision is null, choose a starting point from GET /rfqs/{rfqId}/evo/lines/{lineItemId}/starting-points. Send its startingPoint as change.startingPoint and use expectedRevision 0 for the first save. Include change.edits, even if it is an empty array. If no option fits, review the line in B2 Portal. If the line changed, read it again before saving. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "saveEvoLineRevision",
         "security": [
           {
@@ -3843,7 +3843,7 @@
           "Developer API V1"
         ],
         "summary": "Explicitly push an EVO RFQ to CoreBridge EVO",
-        "description": "Creates the RFQ's draft Estimate in CoreBridge EVO with every line, the RFQ note and its files, through the portal's push. Requires the separately granted corebridge:push scope, an Idempotency-Key, and push.target from GET /rfqs/{rfqId}/evo: a push of a state the caller did not read is refused. Refused with 409, sending nothing, while the customer review gate is unresolved, a company or contact must be chosen, or a line is not ready; lines CoreBridge priced at $0.00 or only CoreBridge can finish need confirmZeroPrice or confirmLeaveOut. A created Estimate returns state PUSHED with its number; an Estimate whose outcome is unknown returns REQUIRES_RECONCILIATION. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "description": "Creates a draft Estimate in CoreBridge EVO. Use rfqs:read to get the latest push.target from GET /rfqs/{rfqId}/evo and check progress. The push itself requires corebridge:push, an Idempotency-Key and the current target. An unresolved customer review, missing customer choice, blocking line or stale target returns 409. Set confirmZeroPrice only to accept zero-priced lines. Set confirmLeaveOut only if you accept that CoreBridge may reject a line marked line_needs_corebridge. Creating an Estimate still requires at least one ready line. If every line needs CoreBridge, the push returns 409 even when push.stage is READY. The push attempts every line, the RFQ note and each file. PUSHED confirms the Estimate and its lines. Save estimate.estimateId even if estimate.estimateNumber is null. Check files[].status and customFields[].status even on success. For FAILED or REQUIRES_RECONCILIATION, read the RFQ again. Even a not_created result can mean CoreBridge saved the Estimate but the reply was lost. If estimate.status is UNCERTAIN or SENDING, do not resubmit. Give B2 Portal support the RFQ ID and X-Correlation-ID. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
         "operationId": "pushEvoRfq",
         "security": [
           {
@@ -11527,233 +11527,7 @@
         ]
       },
       "EvoEdit": {
-        "oneOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "componentKey",
-              "variable",
-              "choice"
-            ],
-            "properties": {
-              "kind": {
-                "const": "choice"
-              },
-              "componentKey": {
-                "type": "string",
-                "maxLength": 200
-              },
-              "variable": {
-                "type": "string",
-                "maxLength": 200
-              },
-              "choice": {
-                "$ref": "#/components/schemas/EvoChoice"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "componentKey",
-              "variable"
-            ],
-            "properties": {
-              "kind": {
-                "const": "clear"
-              },
-              "componentKey": {
-                "type": "string",
-                "maxLength": 200
-              },
-              "variable": {
-                "type": "string",
-                "maxLength": 200
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "quantity"
-            ],
-            "properties": {
-              "kind": {
-                "const": "quantity"
-              },
-              "quantity": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10000000
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "componentKey",
-              "variable",
-              "included"
-            ],
-            "properties": {
-              "kind": {
-                "const": "addon"
-              },
-              "componentKey": {
-                "type": "string",
-                "maxLength": 200
-              },
-              "variable": {
-                "type": "string",
-                "maxLength": 200
-              },
-              "included": {
-                "type": "boolean"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "assemblyId"
-            ],
-            "properties": {
-              "kind": {
-                "const": "add_component"
-              },
-              "assemblyId": {
-                "type": "integer"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Links a modifier assembly under a component, outside its standard option slots.",
-            "required": [
-              "kind",
-              "componentKey",
-              "assemblyId"
-            ],
-            "properties": {
-              "kind": {
-                "const": "add_modifier"
-              },
-              "componentKey": {
-                "type": "string",
-                "maxLength": 200
-              },
-              "assemblyId": {
-                "type": "integer"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "componentKey"
-            ],
-            "properties": {
-              "kind": {
-                "const": "remove_component"
-              },
-              "componentKey": {
-                "type": "string",
-                "maxLength": 200
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "const": "confirm_build"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "partKind",
-              "catalogId",
-              "name"
-            ],
-            "properties": {
-              "kind": {
-                "const": "add_part"
-              },
-              "partKind": {
-                "enum": [
-                  "material",
-                  "labor"
-                ]
-              },
-              "catalogId": {
-                "type": "integer"
-              },
-              "name": {
-                "type": "string",
-                "maxLength": 300
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "partKey",
-              "quantity"
-            ],
-            "properties": {
-              "kind": {
-                "const": "part_quantity"
-              },
-              "partKey": {
-                "type": "string",
-                "maxLength": 50
-              },
-              "quantity": {
-                "type": "number"
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind",
-              "partKey"
-            ],
-            "properties": {
-              "kind": {
-                "const": "remove_part"
-              },
-              "partKey": {
-                "type": "string",
-                "maxLength": 50
-              }
-            }
-          }
-        ]
+        "$ref": "#/components/schemas/EvoEditInput"
       },
       "EvoStartingPointInput": {
         "oneOf": [
@@ -11810,7 +11584,7 @@
       "EvoLineChange": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Unsaved changes to one line: an optional new starting point, and edits on top of it or on the stored build.",
+        "description": "Include both startingPoint and edits. Copy startingPoint from the selected option for a new build or use null to edit the saved build. Use an empty edits array when no further changes are needed.",
         "required": [
           "startingPoint",
           "edits"
@@ -11873,7 +11647,7 @@
               "stale",
               "no_proposal"
             ],
-            "description": "Matches the push check: only ready lines let the RFQ push."
+            "description": "Check push.blockers on the RFQ for lines that need edits or explicit confirmation."
           },
           "startingPoint": {
             "oneOf": [
@@ -12674,7 +12448,8 @@
               "integer",
               "null"
             ],
-            "minimum": 0
+            "minimum": 0,
+            "description": "A null revision means no build has been saved. A preview of the first build returns 0."
           },
           "components": {
             "type": "array",
@@ -13066,7 +12841,8 @@
               "CREATED",
               "UNCERTAIN",
               "FAILED"
-            ]
+            ],
+            "description": "SENDING is in progress. UNCERTAIN may have reached CoreBridge. Do not start another push in either state. For FAILED, review failureCode. For CREATED, inspect the lines and push.stage for unfinished work."
           },
           "estimateId": {
             "type": [
@@ -13180,7 +12956,7 @@
                 },
                 "blocking": {
                   "type": "boolean",
-                  "description": "line_needs_corebridge only needs confirmLeaveOut; every other blocker refuses the push."
+                  "description": "A blocking issue prevents the push. A line marked line_needs_corebridge requires confirmLeaveOut and at least one other ready line to create an Estimate."
                 },
                 "lineItemId": {
                   "type": [
@@ -13543,6 +13319,7 @@
         }
       },
       "EvoCustomerChoiceRequest": {
+        "description": "Send locationId and exactly one offered ID. For choose_company, use companyId from customer.companies. For choose_contact, use contactId from customer.contacts.",
         "oneOf": [
           {
             "type": "object",
@@ -13828,7 +13605,24 @@
             ]
           }
         },
-        "description": "A line needs a name, a catalog source, or both."
+        "description": "Supply a nonblank name, a catalog source, or both.",
+        "anyOf": [
+          {
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          },
+          {
+            "properties": {
+              "source": {
+                "type": "object"
+              }
+            }
+          }
+        ]
       },
       "EvoLineRevisionRequest": {
         "type": "object",
@@ -13845,7 +13639,8 @@
           },
           "expectedRevision": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Use 0 with a starting point for an unbuilt line. Otherwise send the stored revision."
           },
           "change": {
             "$ref": "#/components/schemas/EvoLineChange"
@@ -13946,10 +13741,12 @@
             }
           },
           "confirmZeroPrice": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Set to true only to accept lines priced at zero."
           },
           "confirmLeaveOut": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "B2 still tries each line. Set to true to accept a partial result if CoreBridge rejects a line marked line_needs_corebridge. Check lines[].status."
           }
         }
       },
@@ -13990,7 +13787,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "The push's outcome code, such as pushed, created_unverified or not_created."
+            "description": "created_unverified means the ID is known but the Estimate could not be verified. For lines_unconfirmed, inspect lines[].status before resuming that Estimate. For not_created, check estimate.status and estimate.failureCode on the RFQ. The result can be uncertain even when state is FAILED."
           },
           "message": {
             "type": "string"
@@ -14014,7 +13811,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "The number CoreBridge EVO gives the Estimate; null when the push could not read it back."
+                    "description": "The display number from CoreBridge EVO. It can be null even when the Estimate ID is known."
                   },
                   "link": {
                     "type": [
@@ -14032,7 +13829,7 @@
           },
           "customFields": {
             "type": "array",
-            "description": "Each required custom field the push wrote, or tried to write, on the records it created. Empty unless the state is PUSHED.",
+            "description": "Each required custom field the push wrote, or tried to write, on the records it created. Results may also be present when a line requires reconciliation.",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -14069,7 +13866,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Set when the status is failed; the Estimate stands and pushing again from B2 Portal writes the field."
+                  "description": "When a field fails, the Estimate still exists. Retry the field from B2 Portal."
                 }
               }
             }
@@ -14127,6 +13924,16 @@
                   ]
                 }
               }
+            }
+          }
+        },
+        "not": {
+          "properties": {
+            "state": {
+              "const": "PUSHED"
+            },
+            "estimate": {
+              "type": "null"
             }
           }
         }
