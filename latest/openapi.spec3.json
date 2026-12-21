@@ -14023,13 +14023,60 @@
             }
           }
         },
-        "not": {
+        "if": {
           "properties": {
             "state": {
               "const": "PUSHED"
-            },
+            }
+          }
+        },
+        "then": {
+          "properties": {
             "estimate": {
-              "type": "null"
+              "type": "object"
+            },
+            "lines": {
+              "minItems": 1,
+              "items": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "pushed",
+                      "already_pushed"
+                    ]
+                  }
+                }
+              }
+            },
+            "files": {
+              "items": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "uploaded",
+                      "already_uploaded"
+                    ]
+                  },
+                  "failureCode": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            "customFields": {
+              "items": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "written",
+                      "already_written"
+                    ]
+                  },
+                  "failureCode": {
+                    "type": "null"
+                  }
+                }
+              }
             }
           }
         }
