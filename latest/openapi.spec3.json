@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "B2 Portal Developer API",
-    "version": "0.4.1",
+    "version": "0.5.0",
     "license": {
       "name": "Proprietary",
       "url": "https://b2portal.com/terms"
@@ -22,7 +22,7 @@
           "Developer API V1"
         ],
         "summary": "List authorized locations",
-        "description": "Returns the currently routable intersection of the key's location grants and live CoreBridge V2 locations.",
+        "description": "Returns the active Classic or EVO locations that this key can access and that can currently receive RFQs. Use the B2 Portal id as locationId.",
         "operationId": "listLocations",
         "security": [
           {
@@ -1881,7 +1881,7 @@
           "Developer API V1"
         ],
         "summary": "List an RFQ's attachments",
-        "description": "Returns every file on the RFQ, oldest first. Follow nextCursor until it is null. Download a file with GET /rfqs/{rfqId}/attachments/{attachmentId}/content.",
+        "description": "Returns every file on the RFQ, oldest first, whether the RFQ is on CoreBridge Classic or EVO. Follow nextCursor until it is null. Download a file with GET /rfqs/{rfqId}/attachments/{attachmentId}/content.",
         "operationId": "listRfqAttachments",
         "security": [
           {
@@ -1989,7 +1989,7 @@
           "Developer API V1"
         ],
         "summary": "Download an RFQ attachment",
-        "description": "Returns one file's bytes. The file name is in Content-Disposition. Content-Length carries the size unless the transfer is compressed; send Accept-Encoding: identity to always receive it. Files other than PDF, GIF, JPEG, PNG and WebP are sent as application/octet-stream; mimeType in the attachment list is the stored type. A connection that closes before the response is complete is a failed download; request the file again.",
+        "description": "Returns one file's bytes, whether the RFQ is on CoreBridge Classic or EVO. The file name is in Content-Disposition. Content-Length carries the size unless the transfer is compressed; send Accept-Encoding: identity to always receive it. Files other than PDF, GIF, JPEG, PNG and WebP are sent as application/octet-stream; mimeType in the attachment list is the stored type. A connection that closes before the response is complete is a failed download; request the file again.",
         "operationId": "downloadRfqAttachment",
         "security": [
           {
@@ -2630,6 +2630,1684 @@
           }
         }
       }
+    },
+    "/rfqs/{rfqId}/platform": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Get an RFQ's CoreBridge platform",
+        "description": "Says whether an RFQ lives on CoreBridge Classic (CLASSIC_V2: use the V2 RFQ endpoints) or CoreBridge EVO (EVO_V3: use the /rfqs/{rfqId}/evo endpoints). Resolved on the server for each call: a shadowing shop's RFQs are EVO only when sent to its EVO pilot, and an RFQ created in Classic stays Classic after the shop goes live on EVO.",
+        "operationId": "getRfqPlatform",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:read",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RfqPlatform"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Get an EVO RFQ",
+        "description": "Returns an RFQ on CoreBridge EVO as the portal shows it: each line's build summary, holds and stored price; whether its customer can go to EVO or which company or contact to choose; the customer review gate; the RFQ’s attached files; the Estimate once pushed; and push readiness with the target an explicit push must name. Reading it may build lines that have no build yet, as opening the RFQ in the portal does. After a push, read estimate.status and push.target here. Reusing an Idempotency-Key replays the original response. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "getEvoRfq",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:read",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoRfq"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/customer": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Get an EVO RFQ's customer",
+        "description": "Returns the EVO customer readiness (ready, or the companies or contacts to choose among), what the business requires on the push with what the customer review holds for each (requirements), and the customer review gate. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "getEvoRfqCustomer",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:read",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoCustomerState"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Choose an EVO RFQ's company or contact",
+        "description": "Read GET /rfqs/{rfqId}/evo/customer first. Choose only an option offered for this RFQ. If customer.status is ready, skip this step. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "chooseEvoRfqCustomer",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:write",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvoCustomerChoiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoCustomerChoiceResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/customer-review": {
+      "post": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Confirm an EVO RFQ's customer review",
+        "description": "Confirms the RFQ's open customer confirmation review with the customer as it stands on the RFQ, as the portal's Confirm customer does without edits. position, employeeRoles and customFields save what the business requires on the push (requirements on GET /rfqs/{rfqId}/evo/customer): each one left out keeps what the review holds, null clears it, and a list replaces the saved list. Naming one of them also updates a customer confirmation that is already resolved; without them a resolved review answers 409. expectedVersion is the review's version from GET /rfqs/{rfqId}/evo; a changed review is refused. The response carries the requirements as they now stand. Other review kinds, and the other required fields, are resolved in the portal. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "confirmEvoRfqCustomerReview",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:write",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvoCustomerReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoCustomerReviewResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/attachments": {
+      "post": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Attach files to an EVO RFQ",
+        "description": "Attaches confirmed uploads to an RFQ before push. Use POST /uploads with a new intakeId UUID and the RFQ’s locationId, then POST /uploads/{uploadId}/confirm. Intake file types and the 10 MB limit apply. Attach up to five uploads per call and use each upload once. The push attempts to transfer each file to the Estimate. If a file fails, check files[].failureCode and the RFQ's current push stage. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "attachEvoRfqFiles",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:write",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvoAttachmentsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Files attached.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoAttachmentResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/lines": {
+      "post": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Add a line to an EVO RFQ",
+        "description": "Adds a line before push and returns its build. Include both name and source. For a free-text line, set source to null and supply a nonblank name. For a product or Quick Product from GET /evo/catalog/search, send an empty name to use the catalog name or supply a new name. Add material or labor to a line with the add_part edit. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "addEvoRfqLine",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:write",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvoLineAddRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Line added.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoLineBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/lines/{lineItemId}": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Get an EVO line's full build",
+        "description": "Returns the starting point, component fields, add-ons, sections, children, loose parts, quantities, holds, unit and total prices, and the stored revision. If revision is null, choose a starting point from GET /rfqs/{rfqId}/evo/lines/{lineItemId}/starting-points. Send its startingPoint as change.startingPoint and use expectedRevision 0 for the first save. Include change.edits, even if it is an empty array. If no option fits, review the line in B2 Portal. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "getEvoLineBuild",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:read",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineItemId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ line ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "name": "price",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stored",
+                "live"
+              ],
+              "default": "stored"
+            },
+            "description": "stored answers from the last compute; live prices the build with CoreBridge EVO (line.compute) and keeps the price."
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoLineBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Remove a line from an EVO RFQ",
+        "description": "Removes one line from an RFQ that has not been pushed. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "removeEvoRfqLine",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:write",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineItemId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ line ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoLineRemoved"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/lines/{lineItemId}/starting-points": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "List an EVO line's starting points",
+        "description": "Lists the starting points B2 ranked for the line, best first within each tier: the customer's past orders and Quick Products, the shop's, and products to build new. Pass one's startingPoint in a change to rebuild the line from it. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "listEvoLineStartingPoints",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:read",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineItemId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ line ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoStartingPoints"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/lines/{lineItemId}/preview": {
+      "post": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Preview changes to an EVO line",
+        "description": "Previews a build without saving it. Use price live for CoreBridge EVO pricing or stored for a pending price. A line with no stored build needs change.startingPoint. Its preview returns revision 0. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "previewEvoLine",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:read",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineItemId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ line ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvoLinePreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoLineBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/lines/{lineItemId}/revisions": {
+      "post": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Save changes to an EVO line",
+        "description": "Saves the next revision and returns the build priced by CoreBridge. For an existing build, send its revision as expectedRevision. If revision is null, choose a starting point from GET /rfqs/{rfqId}/evo/lines/{lineItemId}/starting-points. Send its startingPoint as change.startingPoint and use expectedRevision 0 for the first save. Include change.edits, even if it is an empty array. If no option fits, review the line in B2 Portal. If the line changed, read it again before saving. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "saveEvoLineRevision",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "rfqs:write",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineItemId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ line ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvoLineRevisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Revision saved.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoLineBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/rfqs/{rfqId}/evo/push": {
+      "post": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Explicitly push an EVO RFQ to CoreBridge EVO",
+        "description": "Creates a draft Estimate in CoreBridge EVO. Use rfqs:read to get the latest push.target from GET /rfqs/{rfqId}/evo and check progress. The push requires corebridge:push, an Idempotency-Key and the current target. An unresolved customer review, missing customer choice, blocking line or stale target returns 409. For a stale target, review the current RFQ and use a new idempotency key. Set confirmZeroPrice only to accept zero-priced lines. Set confirmLeaveOut only if you accept that CoreBridge may reject a line marked line_needs_corebridge. Creating an Estimate still requires at least one ready line. If every line needs CoreBridge, the push returns 409 even when push.stage is READY. The push attempts every line, the RFQ note and each file. PUSHED confirms the Estimate, lines, required custom fields and files. Save estimate.estimateId even if estimate.estimateNumber is null. For files_failed or fields_failed, inspect both files[] and customFields[]. HTTP 202 means B2 is checking the push. Do not resubmit. Wait for rfq.evo.pushed or rfq.evo.review_required, or GET the Location after Retry-After seconds with rfqs:read. For FAILED or REQUIRES_RECONCILIATION, review the RFQ. At NEEDS_REVIEW with a target, correct the problem and approve the latest target with a new idempotency key to finish the same Estimate. Without a target, follow push.recovery.message. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.",
+        "operationId": "pushEvoRfq",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "corebridge:push",
+        "parameters": [
+          {
+            "name": "rfqId",
+            "in": "path",
+            "required": true,
+            "description": "B2 Portal RFQ ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvoPushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoPushResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "B2 is checking the push. GET the Location with rfqs:read for the current status.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              },
+              "Location": {
+                "description": "The current EVO RFQ, including its locationId.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              },
+              "Retry-After": {
+                "description": "Minimum seconds to wait before checking Location.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoPushPending"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/evo/catalog/search": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Search the EVO catalog",
+        "description": "Searches the shop's synced CoreBridge EVO catalog by name or description: Quick Products (kind quick_product), products to build new (kind product), or loose parts (kind material or labor). Use a product as a new line's source; use a part with the add_part edit. The organization's EVO connection is its active one, or a shadowing shop's EVO pilot; an organization with neither answers 409 DEVELOPER_API_WRONG_PLATFORM.",
+        "operationId": "searchEvoCatalog",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "catalog:read",
+        "parameters": [
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product",
+                "quick_product",
+                "material",
+                "labor"
+              ]
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoCatalogResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/evo/companies": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "Search EVO companies",
+        "description": "Searches the shop's synced CoreBridge EVO companies by name, or by exact email when the query is one; active companies first. The EVO counterpart of GET /accounts.",
+        "operationId": "searchEvoCompanies",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "directory:read",
+        "parameters": [
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoCompanyResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/evo/companies/{companyId}/contacts": {
+      "get": {
+        "tags": [
+          "Developer API V1"
+        ],
+        "summary": "List an EVO company's contacts",
+        "description": "Lists one synced CoreBridge EVO company's contacts whose name or email contains the query; an empty query lists them all, up to limit. The EVO counterpart of GET /contacts.",
+        "operationId": "listEvoCompanyContacts",
+        "security": [
+          {
+            "developerApiKey": []
+          }
+        ],
+        "x-required-scope": "directory:read",
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "path",
+            "required": true,
+            "description": "CoreBridge EVO company ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "B2 Portal CoreBridge location ID granted to the API key."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoContactResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvoConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "webhooks": {
@@ -3001,6 +4679,43 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "EvoConflict": {
+        "description": "HTTP 409: the RFQ or organization is on the other CoreBridge platform (DEVELOPER_API_WRONG_PLATFORM), or a Developer API conflict.",
+        "headers": {
+          "X-Correlation-ID": {
+            "$ref": "#/components/headers/CorrelationId"
+          },
+          "X-CoreBridge-Platform": {
+            "description": "The RFQ's or organization's platform on a wrong-platform refusal.",
+            "schema": {
+              "$ref": "#/components/schemas/CoreBridgePlatform"
+            }
+          },
+          "RateLimit-Limit": {
+            "$ref": "#/components/headers/RateLimitLimit"
+          },
+          "RateLimit-Remaining": {
+            "$ref": "#/components/headers/RateLimitRemaining"
+          },
+          "RateLimit-Reset": {
+            "$ref": "#/components/headers/RateLimitReset"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/WrongPlatformErrorEnvelope"
+                },
+                {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              ]
             }
           }
         }
@@ -3877,7 +5592,7 @@
           },
           "newContact": {
             "$ref": "#/components/schemas/NewContact",
-            "description": "Contact to create on the account when no existing contact on it matches the request. An existing contact wins when an email or phone in the request, or else this email, matches exactly one contact on the account. Applied only when the intake is held because no contact on the account matched. Send contactId or newContact, not both. Requires the rfqs:write scope."
+            "description": "Contact to create on the account when no existing contact on it matches the request. An existing contact wins when an email or phone in the request, or else this email, matches exactly one contact on the account. Applied only when the intake is held because no contact on the account matched. Send contactId or newContact, not both. Requires the rfqs:write scope. Not available for an organization on CoreBridge EVO, where the request is refused with HTTP 409 and code DEVELOPER_API_CONFLICT."
           }
         }
       },
@@ -5771,6 +7486,11 @@
               "rfq.draft.updated",
               "rfq.pushed_to_corebridge",
               "rfq.push.failed",
+              "rfq.evo.lines_built",
+              "rfq.evo.review_required",
+              "rfq.evo.ready_to_push",
+              "rfq.evo.pushed",
+              "rfq.evo.changed_in_corebridge",
               "webhook.test"
             ]
           },
@@ -5865,10 +7585,35 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "The number CoreBridge gives the Estimate. On rfq.evo.* events, null when B2 could not read it back from CoreBridge EVO."
               },
               "coreBridgeCredit": {
                 "$ref": "#/components/schemas/CoreBridgeCredit"
+              },
+              "coreBridgePlatform": {
+                "type": "string",
+                "const": "EVO_V3",
+                "description": "rfq.evo.* events only."
+              },
+              "coreBridgeEstimateId": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "rfq.evo.* events only: the EVO Estimate ID once pushed."
+              },
+              "coreBridgeEstimateStatus": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "rfq.evo.changed_in_corebridge only: Approved, Lost or Voided once past a draft; null when the change was read on the Order the Estimate was converted into (reasonCode converted_to_order or later Order changes)."
+              },
+              "blockers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "rfq.evo.review_required only: the push blocker codes."
               }
             }
           }
@@ -9248,6 +10993,3243 @@
           "coreBridgePushAllowed": {
             "type": "boolean",
             "const": false
+          }
+        }
+      },
+      "CoreBridgePlatform": {
+        "type": "string",
+        "enum": [
+          "CLASSIC_V2",
+          "EVO_V3"
+        ]
+      },
+      "RfqPlatform": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "$ref": "#/components/schemas/CoreBridgePlatform"
+          }
+        }
+      },
+      "WrongPlatformErrorEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The RFQ or organization is on the other CoreBridge platform. X-CoreBridge-Platform carries the same value.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message",
+              "correlationId",
+              "coreBridgePlatform"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "DEVELOPER_API_WRONG_PLATFORM"
+              },
+              "message": {
+                "type": "string"
+              },
+              "correlationId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "coreBridgePlatform": {
+                "$ref": "#/components/schemas/CoreBridgePlatform"
+              }
+            }
+          }
+        }
+      },
+      "EvoChoiceInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "value",
+              "unit"
+            ],
+            "properties": {
+              "kind": {
+                "const": "number"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "text",
+                  "list",
+                  "checkbox"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 500
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "partKind",
+              "catalogId",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "const": "part"
+              },
+              "partKind": {
+                "enum": [
+                  "material",
+                  "labor",
+                  "machine"
+                ]
+              },
+              "catalogId": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 300
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "open"
+            ],
+            "properties": {
+              "kind": {
+                "const": "section"
+              },
+              "open": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "EvoChoice": {
+        "description": "A stored choice: a size, text, list or checkbox value, a part, an add-on, a section, a number CoreBridge computed for the saved job (shown, never sent), or a pricing input whose value is not recorded.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "value",
+              "unit"
+            ],
+            "properties": {
+              "kind": {
+                "const": "number"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "text",
+                  "list",
+                  "checkbox"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 500
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "partKind",
+              "catalogId",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "const": "part"
+              },
+              "partKind": {
+                "enum": [
+                  "material",
+                  "labor",
+                  "machine"
+                ]
+              },
+              "catalogId": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 300
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "open"
+            ],
+            "properties": {
+              "kind": {
+                "const": "section"
+              },
+              "open": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "included"
+            ],
+            "properties": {
+              "kind": {
+                "const": "addon"
+              },
+              "included": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "value",
+              "unit"
+            ],
+            "properties": {
+              "kind": {
+                "const": "computed"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "pricing"
+              }
+            }
+          }
+        ]
+      },
+      "EvoEditInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "componentKey",
+              "variable",
+              "choice"
+            ],
+            "properties": {
+              "kind": {
+                "const": "choice"
+              },
+              "componentKey": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "variable": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "choice": {
+                "$ref": "#/components/schemas/EvoChoiceInput"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "componentKey",
+              "variable"
+            ],
+            "properties": {
+              "kind": {
+                "const": "clear"
+              },
+              "componentKey": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "variable": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "quantity"
+            ],
+            "properties": {
+              "kind": {
+                "const": "quantity"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000000
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "componentKey",
+              "variable",
+              "included"
+            ],
+            "properties": {
+              "kind": {
+                "const": "addon"
+              },
+              "componentKey": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "variable": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "included": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "assemblyId"
+            ],
+            "properties": {
+              "kind": {
+                "const": "add_component"
+              },
+              "assemblyId": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Links a modifier assembly under a component, outside its standard option slots.",
+            "required": [
+              "kind",
+              "componentKey",
+              "assemblyId"
+            ],
+            "properties": {
+              "kind": {
+                "const": "add_modifier"
+              },
+              "componentKey": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "assemblyId": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "componentKey"
+            ],
+            "properties": {
+              "kind": {
+                "const": "remove_component"
+              },
+              "componentKey": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "confirm_build"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "partKind",
+              "catalogId",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "const": "add_part"
+              },
+              "partKind": {
+                "enum": [
+                  "material",
+                  "labor"
+                ]
+              },
+              "catalogId": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "partKey",
+              "quantity"
+            ],
+            "properties": {
+              "kind": {
+                "const": "part_quantity"
+              },
+              "partKey": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "quantity": {
+                "type": "number"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "partKey"
+            ],
+            "properties": {
+              "kind": {
+                "const": "remove_part"
+              },
+              "partKey": {
+                "type": "string",
+                "maxLength": 50
+              }
+            }
+          }
+        ]
+      },
+      "EvoEdit": {
+        "$ref": "#/components/schemas/EvoEditInput"
+      },
+      "EvoStartingPointInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "sourceOrderItemId"
+            ],
+            "properties": {
+              "source": {
+                "const": "history"
+              },
+              "sourceOrderItemId": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "quickProductId"
+            ],
+            "properties": {
+              "source": {
+                "const": "quick_product"
+              },
+              "quickProductId": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "assemblyId"
+            ],
+            "properties": {
+              "source": {
+                "const": "assembly"
+              },
+              "assemblyId": {
+                "type": "integer"
+              }
+            }
+          }
+        ]
+      },
+      "EvoLineChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Include both startingPoint and edits. Copy startingPoint from the selected option for a new build or use null to edit the saved build. Use an empty edits array when no further changes are needed.",
+        "required": [
+          "startingPoint",
+          "edits"
+        ],
+        "properties": {
+          "startingPoint": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EvoStartingPointInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edits": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/EvoEditInput"
+            }
+          }
+        }
+      },
+      "EvoLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lineItemId",
+          "name",
+          "quantity",
+          "status",
+          "startingPoint",
+          "components",
+          "holds",
+          "check",
+          "buildChoice",
+          "productCheck",
+          "pushed",
+          "storedPrice"
+        ],
+        "properties": {
+          "lineItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "needs_review",
+              "stale",
+              "no_proposal"
+            ],
+            "description": "Check push.blockers on the RFQ for lines that need edits or explicit confirmation."
+          },
+          "startingPoint": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "label"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "history",
+                      "quick_product",
+                      "reviewed_build",
+                      "new_build"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "name",
+                "depth",
+                "awaitingQuote",
+                "choices"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "depth": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "awaitingQuote": {
+                  "type": "boolean"
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "holds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "component",
+                "field",
+                "reason"
+              ],
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": [
+                    "missing_required",
+                    "needs_choice",
+                    "panel_sizes_ambiguous",
+                    "needs_time_basis",
+                    "not_allowed",
+                    "unknown_part",
+                    "unknown_unit",
+                    "unknown_assembly",
+                    "not_a_line_product",
+                    "varies_by_job",
+                    "not_in_catalog",
+                    "similar_jobs_differ",
+                    "read_from_request",
+                    "unconfirmed_build",
+                    "incomplete_request",
+                    "required_by_corebridge",
+                    "required_by_corebridge_off_form",
+                    "field_removed"
+                  ]
+                },
+                "question": {
+                  "type": "string",
+                  "description": "The builder’s unresolved question, distinct from customer request evidence."
+                }
+              }
+            }
+          },
+          "check": {
+            "enum": [
+              "built_from_habit",
+              null
+            ]
+          },
+          "buildChoice": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The shop's ways of building the product, when one must be picked; each option's edits build the line that way.",
+                "required": [
+                  "question",
+                  "options"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "label",
+                        "edits"
+                      ],
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "edits": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/EvoEdit"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productCheck": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "B2 is not yet sure of the line's product: confirm it with confirm_build, or change the starting point. Null once confirmed or when B2 is sure.",
+                "required": [
+                  "rival"
+                ],
+                "properties": {
+                  "rival": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The other product the line may be, by the catalog's name; null when none was close."
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pushed": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The line on the pushed Estimate, and what the shop changed in CoreBridge since.",
+                "required": [
+                  "status",
+                  "price",
+                  "current",
+                  "shopEdits"
+                ],
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "SENDING",
+                      "SAVED",
+                      "CONFIRMED",
+                      "MISMATCH",
+                      "UNCERTAIN",
+                      "FAILED"
+                    ]
+                  },
+                  "price": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "current": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "price",
+                          "quantity",
+                          "readAt"
+                        ],
+                        "properties": {
+                          "price": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "quantity": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "readAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "shopEdits": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storedPrice": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "CoreBridge's last firm price for the line as built."
+          }
+        }
+      },
+      "EvoBuildField": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "variable",
+          "label",
+          "kind",
+          "section",
+          "advanced",
+          "required",
+          "display",
+          "choice",
+          "unit",
+          "source",
+          "hold",
+          "suggestion",
+          "options",
+          "help",
+          "defaultValue",
+          "layout"
+        ],
+        "properties": {
+          "variable": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "material",
+              "machine",
+              "labor",
+              "list",
+              "number",
+              "text",
+              "checkbox"
+            ]
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "advanced": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "display": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "choice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EvoChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "enum": [
+              "rfq",
+              "similar_jobs",
+              "customer_usual",
+              "reviewed_build",
+              "inferred",
+              "shop_usual",
+              "order",
+              "quick_product",
+              "shop_default",
+              "operator",
+              "corebridge",
+              null
+            ]
+          },
+          "hold": {
+            "enum": [
+              "missing_required",
+              "needs_choice",
+              "panel_sizes_ambiguous",
+              "needs_time_basis",
+              "not_allowed",
+              "unknown_part",
+              "unknown_unit",
+              "unknown_assembly",
+              "not_a_line_product",
+              "varies_by_job",
+              "not_in_catalog",
+              "similar_jobs_differ",
+              "read_from_request",
+              "unconfirmed_build",
+              "incomplete_request",
+              "required_by_corebridge",
+              "required_by_corebridge_off_form",
+              "field_removed",
+              null
+            ]
+          },
+          "suggestion": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "display",
+                  "choice"
+                ],
+                "properties": {
+                  "display": {
+                    "type": "string"
+                  },
+                  "choice": {
+                    "$ref": "#/components/schemas/EvoChoice"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "value",
+                    "label",
+                    "catalogId"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "catalogId": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "help": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The shop's tooltip for the field, as CoreBridge shows it behind \"?\"."
+          },
+          "defaultValue": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The shop's default for the field, as shown and as the choice that resets to it; null when CoreBridge computes it or there is none.",
+                "required": [
+                  "display",
+                  "choice"
+                ],
+                "properties": {
+                  "display": {
+                    "type": "string"
+                  },
+                  "choice": {
+                    "$ref": "#/components/schemas/EvoChoice"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layout": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EvoFormPlacement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "EvoFormPlacement": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Where CoreBridge's form grid places an element: row and column from 0, width in columns.",
+        "required": [
+          "row",
+          "column",
+          "width"
+        ],
+        "properties": {
+          "row": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "column": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "EvoBuildReadout": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A value CoreBridge computes and the form shows read-only (a line quantity, a material total).",
+        "required": [
+          "variable",
+          "label",
+          "display",
+          "layout"
+        ],
+        "properties": {
+          "variable": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "display": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The computed value as shown; null until CoreBridge has priced the line."
+          },
+          "layout": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EvoFormPlacement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "EvoBuildComponent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "assemblyId",
+          "name",
+          "description",
+          "price",
+          "awaitingQuote",
+          "fields",
+          "readouts",
+          "sections",
+          "addOns",
+          "children"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "assemblyId": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "awaitingQuote": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvoBuildField"
+            }
+          },
+          "readouts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvoBuildReadout"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "variable",
+                "label",
+                "open",
+                "visible"
+              ],
+              "properties": {
+                "variable": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "open": {
+                  "type": "boolean"
+                },
+                "visible": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "variable",
+                "label",
+                "included",
+                "suggested",
+                "section"
+              ],
+              "properties": {
+                "variable": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "included": {
+                  "type": "boolean"
+                },
+                "suggested": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "section": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvoBuildComponent"
+            }
+          }
+        }
+      },
+      "EvoLinePrice": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "each",
+              "total",
+              "estimate",
+              "check"
+            ],
+            "properties": {
+              "status": {
+                "const": "priced"
+              },
+              "each": {
+                "type": "number"
+              },
+              "total": {
+                "type": "number"
+              },
+              "estimate": {
+                "type": "boolean",
+                "description": "Held choices were left to CoreBridge's defaults to price the rest."
+              },
+              "check": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "How a firm price compares with the product's past jobs.",
+                    "required": [
+                      "verdict",
+                      "low",
+                      "high",
+                      "samples",
+                      "basis"
+                    ],
+                    "properties": {
+                      "verdict": {
+                        "enum": [
+                          "low",
+                          "high",
+                          "typical"
+                        ]
+                      },
+                      "low": {
+                        "type": "number"
+                      },
+                      "high": {
+                        "type": "number"
+                      },
+                      "samples": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "basis": {
+                        "enum": [
+                          "area",
+                          "each"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "pending"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "reason"
+            ],
+            "properties": {
+              "status": {
+                "const": "unavailable"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EvoLineBuild": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "line",
+          "revision",
+          "components",
+          "parts",
+          "price"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "line": {
+            "$ref": "#/components/schemas/EvoLine"
+          },
+          "revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "A null revision means no build has been saved. A preview of the first build returns 0."
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvoBuildComponent"
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "kind",
+                "catalogId",
+                "name",
+                "quantity",
+                "hold",
+                "price"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "material",
+                    "labor"
+                  ]
+                },
+                "catalogId": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "Amount per sale item; fractional quantities are allowed for labor time."
+                },
+                "hold": {
+                  "enum": [
+                    "missing_required",
+                    "needs_choice",
+                    "panel_sizes_ambiguous",
+                    "needs_time_basis",
+                    "not_allowed",
+                    "unknown_part",
+                    "unknown_unit",
+                    "unknown_assembly",
+                    "not_a_line_product",
+                    "varies_by_job",
+                    "not_in_catalog",
+                    "similar_jobs_differ",
+                    "read_from_request",
+                    "unconfirmed_build",
+                    "incomplete_request",
+                    "required_by_corebridge",
+                    "required_by_corebridge_off_form",
+                    "field_removed",
+                    null
+                  ]
+                },
+                "price": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "CoreBridge's price across the line, or null until priced."
+                }
+              }
+            }
+          },
+          "price": {
+            "$ref": "#/components/schemas/EvoLinePrice"
+          }
+        }
+      },
+      "EvoStartingPoints": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "lineItemId",
+          "startingPoints"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "lineItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startingPoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tier",
+                "kind",
+                "label",
+                "detail",
+                "confidence",
+                "startingPoint"
+              ],
+              "properties": {
+                "tier": {
+                  "enum": [
+                    "customer_history",
+                    "customer_quick_product",
+                    "shop_quick_product",
+                    "shop_history",
+                    "new_build"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "history",
+                    "quick_product",
+                    "new_build"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "confidence": {
+                  "enum": [
+                    "high",
+                    "medium",
+                    null
+                  ]
+                },
+                "startingPoint": {
+                  "$ref": "#/components/schemas/EvoStartingPointInput"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EvoCustomerReadiness": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "ready"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "companies"
+            ],
+            "properties": {
+              "status": {
+                "const": "choose_company"
+              },
+              "companies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "companyId",
+                    "name",
+                    "contacts",
+                    "customerContact",
+                    "lastOrderedAt"
+                  ],
+                  "properties": {
+                    "companyId": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "contacts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "customerContact": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "contactId",
+                            "name"
+                          ],
+                          "properties": {
+                            "contactId": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastOrderedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "companyId",
+              "contacts"
+            ],
+            "properties": {
+              "status": {
+                "const": "choose_contact"
+              },
+              "companyId": {
+                "type": "integer"
+              },
+              "contacts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "contactId",
+                    "name",
+                    "email"
+                  ],
+                  "properties": {
+                    "contactId": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "EvoCustomerReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gateResolved",
+          "reviews"
+        ],
+        "properties": {
+          "gateResolved": {
+            "type": "boolean",
+            "description": "Whether every customer, contact, commercial-document and location review the push checks is resolved."
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reviewId",
+                "kind",
+                "status",
+                "version",
+                "confirmable"
+              ],
+              "properties": {
+                "reviewId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "enum": [
+                    "CUSTOMER_CONFIRMATION",
+                    "MISSING_CONTACT_DATA",
+                    "COMMERCIAL_DOCUMENT",
+                    "MISSING_LOCATION"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "OPEN",
+                    "RESOLVED",
+                    "DISMISSED"
+                  ]
+                },
+                "version": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "confirmable": {
+                  "type": "boolean",
+                  "description": "An open customer confirmation, which POST /rfqs/{rfqId}/evo/customer-review confirms. A resolved customer confirmation is not confirmable, and still takes position, employeeRoles and customFields there."
+                }
+              }
+            }
+          }
+        }
+      },
+      "EvoRfqAttachment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attachmentId",
+          "fileName",
+          "mimeType",
+          "size"
+        ],
+        "properties": {
+          "attachmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "EvoEstimate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "estimateId",
+          "estimateNumber",
+          "link",
+          "failureCode",
+          "customFieldsFailed",
+          "vendorStatus",
+          "shopAddedLines"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "SENDING",
+              "CREATED",
+              "UNCERTAIN",
+              "FAILED"
+            ],
+            "description": "SENDING is in progress. UNCERTAIN may have reached CoreBridge. Do not start another push in either state. For FAILED, review failureCode. For CREATED, inspect push.stage for unfinished lines, files or required custom fields."
+          },
+          "estimateId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimateNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The number CoreBridge EVO gives the Estimate, as CoreBridge shows it. null until an Estimate exists, and while B2 has not read its number back."
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "failureCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customFieldsFailed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the required custom fields the push could not write on the records it created. Check requirements on GET /rfqs/{rfqId}/evo/customer and correct values through customer-review before approving a new target."
+          },
+          "vendorStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "EVO's status once the Estimate moved past a draft: Approved, Lost or Voided."
+          },
+          "shopAddedLines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "quantity",
+                "price"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "EvoPushReadiness": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "blockers",
+          "target"
+        ],
+        "properties": {
+          "stage": {
+            "enum": [
+              "NEEDS_REVIEW",
+              "READY",
+              "IN_PROGRESS",
+              "PUSHED"
+            ]
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "blocking",
+                "lineItemId",
+                "variables"
+              ],
+              "properties": {
+                "code": {
+                  "enum": [
+                    "customer_review_required",
+                    "customer_choice_required",
+                    "line_not_built",
+                    "line_stale",
+                    "line_held",
+                    "line_needs_corebridge"
+                  ]
+                },
+                "blocking": {
+                  "type": "boolean",
+                  "description": "A blocking issue prevents the push. A line marked line_needs_corebridge requires confirmLeaveOut and at least one other ready line to create an Estimate."
+                },
+                "lineItemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "variables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Name this in POST /rfqs/{rfqId}/evo/push.",
+                "required": [
+                  "type",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "EVO_ESTIMATE_PUSH"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "At IN_PROGRESS, wait for B2 to finish checking. At NEEDS_REVIEW, use the latest target after fixing the cause. If there is no target, give support this correlation ID and the RFQ ID. The review reference can differ from X-Correlation-ID.",
+            "required": [
+              "reason",
+              "correlationId",
+              "message"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "correlationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "EvoRfq": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "orderNumber",
+          "lines",
+          "customer",
+          "customerReview",
+          "attachments",
+          "estimate",
+          "push"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvoLine"
+            }
+          },
+          "customer": {
+            "$ref": "#/components/schemas/EvoCustomerReadiness"
+          },
+          "customerReview": {
+            "$ref": "#/components/schemas/EvoCustomerReview"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvoRfqAttachment"
+            }
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EvoEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "push": {
+            "$ref": "#/components/schemas/EvoPushReadiness"
+          }
+        }
+      },
+      "EvoCustomFieldInput": {
+        "description": "How a custom field's value is entered, as CoreBridge EVO's own form does. Every value is sent as text.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "multiline"
+            ],
+            "properties": {
+              "kind": {
+                "const": "text"
+              },
+              "multiline": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "A whole or decimal number.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "number"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "true or false.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "checkbox"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "One of the business's own choices; the chosen option is the value.",
+            "required": [
+              "kind",
+              "options"
+            ],
+            "properties": {
+              "kind": {
+                "const": "list"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "EvoCustomerRequirements": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What the business requires on the records the push creates, read from its CoreBridge EVO settings, with what the RFQ's customer review holds for each.",
+        "required": [
+          "missingFields",
+          "position",
+          "employeeRoles",
+          "customFields",
+          "employees"
+        ],
+        "properties": {
+          "missingFields": {
+            "type": "array",
+            "description": "Required fields the push would leave empty. The push answers 409 until none is left. CONTACT_POSITION is filled with position on POST /rfqs/{rfqId}/evo/customer-review; the others are filled in B2 Portal.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "label"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "The field's stable code, such as CONTACT_POSITION."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "The field's name as the shop sees it."
+                }
+              }
+            }
+          },
+          "position": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "required",
+              "value"
+            ],
+            "properties": {
+              "required": {
+                "type": "boolean",
+                "description": "The push creates a contact, and the business requires a Position on one."
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The Position the customer review holds; null when it holds none."
+              }
+            }
+          },
+          "employeeRoles": {
+            "type": "array",
+            "description": "Each employee role the business requires on an Estimate besides Salesperson and Entered by. Empty when it requires none.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "roleId",
+                "name",
+                "employeeId"
+              ],
+              "properties": {
+                "roleId": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "employeeId": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The employee the customer review chose, while they are active in CoreBridge EVO. null holds the push."
+                }
+              }
+            }
+          },
+          "customFields": {
+            "type": "array",
+            "description": "Each custom field the business requires on a record this push creates. A field the push could not save on a company or contact it created stays listed, with its value, until a push saves it. Empty when the business requires none, or the push creates no such record.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "record",
+                "label",
+                "input",
+                "value"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "record": {
+                  "enum": [
+                    "company",
+                    "contact",
+                    "estimate"
+                  ],
+                  "description": "The record the field is on."
+                },
+                "label": {
+                  "type": "string"
+                },
+                "input": {
+                  "$ref": "#/components/schemas/EvoCustomFieldInput"
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The value the customer review holds, when it suits the input. null holds the push."
+                }
+              }
+            }
+          },
+          "employees": {
+            "type": "array",
+            "description": "The employees a required role can be given to. Empty when no role is required.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "employeeId",
+                "name"
+              ],
+              "properties": {
+                "employeeId": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EvoCustomerState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "customer",
+          "requirements",
+          "customerReview"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/EvoCustomerReadiness"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/EvoCustomerRequirements"
+          },
+          "customerReview": {
+            "$ref": "#/components/schemas/EvoCustomerReview"
+          }
+        }
+      },
+      "EvoCustomerChoiceRequest": {
+        "description": "Send locationId and exactly one offered ID. For choose_company, use companyId from customer.companies. For choose_contact, use contactId from customer.contacts.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locationId",
+              "companyId"
+            ],
+            "properties": {
+              "locationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "companyId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locationId",
+              "contactId"
+            ],
+            "properties": {
+              "locationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "contactId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        ]
+      },
+      "EvoCustomerChoiceResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "customer"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/EvoCustomerReadiness"
+          }
+        }
+      },
+      "EvoCustomerReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "reviewId",
+          "expectedVersion"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "position": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Optional. The Position of a contact the push creates, up to 100 characters. Left out keeps the saved one; null or blank clears it."
+          },
+          "employeeRoles": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 50,
+            "description": "Optional. One employee for each required role, from requirements.employees, up to 50. Replaces the saved list; left out keeps it; null clears it.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "roleId",
+                "employeeId"
+              ],
+              "properties": {
+                "roleId": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "employeeId": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "customFields": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 50,
+            "description": "Optional. A value for each required custom field, as text that suits its input, up to 2000 characters, for up to 50 fields. Replaces the saved list; left out keeps it; null clears it. A blank value is no value.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "value"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              }
+            }
+          }
+        }
+      },
+      "EvoCustomerReviewResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "customerReview",
+          "requirements"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "customerReview": {
+            "$ref": "#/components/schemas/EvoCustomerReview"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/EvoCustomerRequirements"
+          }
+        }
+      },
+      "EvoAttachmentsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "uploadIds"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uploadIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "EvoAttachmentResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "attachments"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvoRfqAttachment"
+            }
+          }
+        }
+      },
+      "EvoLineAddRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "name",
+          "quantity",
+          "source"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "product",
+                      "quick_product"
+                    ]
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Supply a nonblank name, a catalog source, or both.",
+        "anyOf": [
+          {
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          },
+          {
+            "properties": {
+              "source": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      },
+      "EvoLineRevisionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "expectedRevision",
+          "change"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Use 0 with a starting point for an unbuilt line. Otherwise send the stored revision."
+          },
+          "change": {
+            "$ref": "#/components/schemas/EvoLineChange"
+          }
+        }
+      },
+      "EvoLinePreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "price",
+          "change"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "price": {
+            "enum": [
+              "stored",
+              "live"
+            ]
+          },
+          "change": {
+            "$ref": "#/components/schemas/EvoLineChange"
+          }
+        }
+      },
+      "EvoLineRemoved": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "lineItemId",
+          "removed"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "lineItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "removed": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "EvoPushRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "target",
+          "confirmZeroPrice",
+          "confirmLeaveOut"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "type": {
+                "const": "EVO_ESTIMATE_PUSH"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          },
+          "confirmZeroPrice": {
+            "type": "boolean",
+            "description": "Set to true only to accept lines priced at zero."
+          },
+          "confirmLeaveOut": {
+            "type": "boolean",
+            "description": "B2 still tries each line. Set to true to accept a partial result if CoreBridge rejects a line marked line_needs_corebridge. Check lines[].status."
+          }
+        }
+      },
+      "EvoPushPending": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "state",
+          "reason",
+          "message"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "state": {
+            "const": "IN_PROGRESS"
+          },
+          "reason": {
+            "type": "string",
+            "description": "The step B2 is checking, such as create_uncertain or files_pending."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "EvoPushResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rfqId",
+          "locationId",
+          "coreBridgePlatform",
+          "state",
+          "reason",
+          "message",
+          "estimate",
+          "customFields",
+          "lines",
+          "files"
+        ],
+        "properties": {
+          "rfqId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "state": {
+            "enum": [
+              "PUSHED",
+              "REQUIRES_RECONCILIATION",
+              "FAILED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "created_unverified means the ID is known but the Estimate could not be verified. For lines_unconfirmed, inspect lines[].status before resuming that Estimate. For files_failed or fields_failed, the Estimate and lines are confirmed. Check files[] and customFields[] for failed entries and their failureCode. For not_created, read estimate.status and estimate.failureCode on the RFQ before a new push. Never resubmit while the status is UNCERTAIN or SENDING."
+          },
+          "message": {
+            "type": "string"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "estimateId",
+                  "estimateNumber",
+                  "link"
+                ],
+                "properties": {
+                  "estimateId": {
+                    "type": "integer"
+                  },
+                  "estimateNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The display number from CoreBridge EVO. It can be null even when the Estimate ID is known."
+                  },
+                  "link": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customFields": {
+            "type": "array",
+            "description": "Each required custom field the push wrote, or tried to write, on the records it created. Results may also be present when a line requires reconciliation.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "record",
+                "label",
+                "status",
+                "failureCode"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "record": {
+                  "enum": [
+                    "company",
+                    "contact",
+                    "estimate"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "written",
+                    "already_written",
+                    "failed"
+                  ]
+                },
+                "failureCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "When a field fails, the Estimate still exists. Correct the value through customer-review and read the RFQ for the current target."
+                }
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lineItemId",
+                "status"
+              ],
+              "properties": {
+                "lineItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "attachmentId",
+                "fileName",
+                "status",
+                "failureCode"
+              ],
+              "properties": {
+                "attachmentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "fileName": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "uploaded",
+                    "already_uploaded",
+                    "failed"
+                  ]
+                },
+                "failureCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "state": {
+              "const": "PUSHED"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "estimate": {
+              "type": "object"
+            },
+            "lines": {
+              "minItems": 1,
+              "items": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "pushed",
+                      "already_pushed"
+                    ]
+                  }
+                }
+              }
+            },
+            "files": {
+              "items": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "uploaded",
+                      "already_uploaded"
+                    ]
+                  },
+                  "failureCode": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            "customFields": {
+              "items": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "written",
+                      "already_written"
+                    ]
+                  },
+                  "failureCode": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "EvoCatalogResults": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "coreBridgePlatform",
+          "items",
+          "truncated"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "name",
+                "description"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "product",
+                    "quick_product",
+                    "material",
+                    "labor"
+                  ]
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EvoCompanyResults": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "coreBridgePlatform",
+          "companies"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "companies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "companyId",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "companyId": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "EvoContactResults": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locationId",
+          "coreBridgePlatform",
+          "companyId",
+          "contacts"
+        ],
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coreBridgePlatform": {
+            "type": "string",
+            "const": "EVO_V3"
+          },
+          "companyId": {
+            "type": "integer"
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "contactId",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "contactId": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
           }
         }
       }
