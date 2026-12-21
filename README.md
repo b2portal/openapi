@@ -23,6 +23,8 @@ Call `GET /rfqs/{rfqId}/platform` for each RFQ. A shop that moved to EVO can sti
 
 A push requires the separately granted `corebridge:push` permission and a current target. An operator can also push from B2 Portal.
 
+For an EVO push, only `PUSHED` confirms delivery of the estimate, lines, required fields and files. If you receive `202 Accepted`, wait at least `Retry-After` seconds and read `Location` with `rfqs:read`. Do not resubmit the push. The [EVO push guide](https://b2portal.com/docs/api/reference/rfqs#evo-push) explains how to finish an incomplete estimate or get help with a pending delivery.
+
 ## File formats
 
 The specification is available in JSON and YAML:
@@ -46,7 +48,7 @@ Developer API keys are created in B2 Portal under **Settings → Developers**. K
 - [Developer API guide](https://b2portal.com/docs/api)
 - [API guides](https://b2portal.com/docs/api/reference)
 - [Endpoint reference](https://b2portal.com/docs/api/endpoints)
-- [Lifecycle webhooks](https://b2portal.com/docs/api/webhooks)
+- [Lifecycle webhooks](https://b2portal.com/docs/api/webhooks/lifecycle#events)
 
 ## License
 

@@ -1972,7 +1972,7 @@ paths:
       tags:
         - Developer API V1
       summary: Attach files to an EVO RFQ
-      description: Attaches confirmed uploads to an RFQ before push. Use POST /uploads with a new intakeId UUID and the RFQ’s locationId, then POST /uploads/{uploadId}/confirm. Intake file types and the 10 MB limit apply. Attach up to five uploads per call and use each upload once. The push attempts to transfer each file to the Estimate. Check files[].status in the push response even when the state is PUSHED. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.
+      description: Attaches confirmed uploads to an RFQ before push. Use POST /uploads with a new intakeId UUID and the RFQ’s locationId, then POST /uploads/{uploadId}/confirm. Intake file types and the 10 MB limit apply. Attach up to five uploads per call and use each upload once. The push attempts to transfer each file to the Estimate. If a file fails, check files[].failureCode and the RFQ's current push stage. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.
       operationId: attachEvoRfqFiles
       security:
         - developerApiKey: []
@@ -2436,7 +2436,7 @@ paths:
       tags:
         - Developer API V1
       summary: Explicitly push an EVO RFQ to CoreBridge EVO
-      description: Creates a draft Estimate in CoreBridge EVO. Use rfqs:read to get the latest push.target from GET /rfqs/{rfqId}/evo and check progress. The push itself requires corebridge:push, an Idempotency-Key and the current target. An unresolved customer review, missing customer choice, blocking line or stale target returns 409. Set confirmZeroPrice only to accept zero-priced lines. Set confirmLeaveOut only if you accept that CoreBridge may reject a line marked line_needs_corebridge. Creating an Estimate still requires at least one ready line. If every line needs CoreBridge, the push returns 409 even when push.stage is READY. The push attempts every line, the RFQ note and each file. PUSHED confirms the Estimate and its lines. Save estimate.estimateId even if estimate.estimateNumber is null. Check files[].status and customFields[].status even on success. For FAILED or REQUIRES_RECONCILIATION, read the RFQ again. Even a not_created result can mean CoreBridge saved the Estimate but the reply was lost. If estimate.status is UNCERTAIN or SENDING, do not resubmit. Give B2 Portal support the RFQ ID and X-Correlation-ID. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.
+      description: Creates a draft Estimate in CoreBridge EVO. Use rfqs:read to get the latest push.target from GET /rfqs/{rfqId}/evo and check progress. The push requires corebridge:push, an Idempotency-Key and the current target. An unresolved customer review, missing customer choice, blocking line or stale target returns 409. For a stale target, review the current RFQ and use a new idempotency key. Set confirmZeroPrice only to accept zero-priced lines. Set confirmLeaveOut only if you accept that CoreBridge may reject a line marked line_needs_corebridge. Creating an Estimate still requires at least one ready line. If every line needs CoreBridge, the push returns 409 even when push.stage is READY. The push attempts every line, the RFQ note and each file. PUSHED confirms the Estimate, lines, required custom fields and files. Save estimate.estimateId even if estimate.estimateNumber is null. For files_failed or fields_failed, inspect both files[] and customFields[]. HTTP 202 means B2 is checking the push. Do not resubmit. Wait for rfq.evo.pushed or rfq.evo.review_required, or GET the Location after Retry-After seconds with rfqs:read. For FAILED or REQUIRES_RECONCILIATION, review the RFQ. At NEEDS_REVIEW with a target, correct the problem and approve the latest target with a new idempotency key to finish the same Estimate. Without a target, follow push.recovery.message. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.
       operationId: pushEvoRfq
       security:
         - developerApiKey: []
@@ -2473,6 +2473,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvoPushResult'
+        '202':
+          description: B2 is checking the push. GET the Location with rfqs:read for the current status.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Location:
+              description: The current EVO RFQ, including its locationId.
+              schema:
+                type: string
+                format: uri-reference
+            Retry-After:
+              description: Minimum seconds to wait before checking Location.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvoPushPending'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8684,7 +8709,7 @@ components:
             - CREATED
             - UNCERTAIN
             - FAILED
-          description: SENDING is in progress. UNCERTAIN may have reached CoreBridge. Do not start another push in either state. For FAILED, review failureCode. For CREATED, inspect the lines and push.stage for unfinished work.
+          description: SENDING is in progress. UNCERTAIN may have reached CoreBridge. Do not start another push in either state. For FAILED, review failureCode. For CREATED, inspect push.stage for unfinished lines, files or required custom fields.
         estimateId:
           type:
             - integer
@@ -8707,7 +8732,7 @@ components:
           type: array
           items:
             type: string
-          description: Names of the required custom fields the push could not write on the records it created. Empty when every one was written. Pushing again from B2 Portal writes them.
+          description: Names of the required custom fields the push could not write on the records it created. Check requirements on GET /rfqs/{rfqId}/evo/customer and correct values through customer-review before approving a new target.
         vendorStatus:
           type:
             - string
@@ -8797,6 +8822,22 @@ components:
                   type: string
                   pattern: ^[a-f0-9]{64}$
             - type: 'null'
+        recovery:
+          type: object
+          additionalProperties: false
+          description: At IN_PROGRESS, wait for B2 to finish checking. At NEEDS_REVIEW, use the latest target after fixing the cause. If there is no target, give support this correlation ID and the RFQ ID. The review reference can differ from X-Correlation-ID.
+          required:
+            - reason
+            - correlationId
+            - message
+          properties:
+            reason:
+              type: string
+            correlationId:
+              type: string
+              format: uuid
+            message:
+              type: string
     EvoRfq:
       type: object
       additionalProperties: false
@@ -9323,6 +9364,33 @@ components:
         confirmLeaveOut:
           type: boolean
           description: B2 still tries each line. Set to true to accept a partial result if CoreBridge rejects a line marked line_needs_corebridge. Check lines[].status.
+    EvoPushPending:
+      type: object
+      additionalProperties: false
+      required:
+        - rfqId
+        - locationId
+        - coreBridgePlatform
+        - state
+        - reason
+        - message
+      properties:
+        rfqId:
+          type: string
+          format: uuid
+        locationId:
+          type: string
+          format: uuid
+        coreBridgePlatform:
+          type: string
+          const: EVO_V3
+        state:
+          const: IN_PROGRESS
+        reason:
+          type: string
+          description: The step B2 is checking, such as create_uncertain or files_pending.
+        message:
+          type: string
     EvoPushResult:
       type: object
       additionalProperties: false
@@ -9354,7 +9422,7 @@ components:
             - FAILED
         reason:
           type: string
-          description: created_unverified means the ID is known but the Estimate could not be verified. For lines_unconfirmed, inspect lines[].status before resuming that Estimate. For not_created, check estimate.status and estimate.failureCode on the RFQ. The result can be uncertain even when state is FAILED.
+          description: created_unverified means the ID is known but the Estimate could not be verified. For lines_unconfirmed, inspect lines[].status before resuming that Estimate. For files_failed or fields_failed, the Estimate and lines are confirmed. Check files[] and customFields[] for failed entries and their failureCode. For not_created, read estimate.status and estimate.failureCode on the RFQ before a new push. Never resubmit while the status is UNCERTAIN or SENDING.
         message:
           type: string
         estimate:
@@ -9410,7 +9478,7 @@ components:
                 type:
                   - string
                   - 'null'
-                description: When a field fails, the Estimate still exists. Retry the field from B2 Portal.
+                description: When a field fails, the Estimate still exists. Correct the value through customer-review and read the RFQ for the current target.
         lines:
           type: array
           items:
