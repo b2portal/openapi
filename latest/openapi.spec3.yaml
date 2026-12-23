@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: B2 Portal Developer API
-  version: 0.5.0
+  version: 0.6.0
   license:
     name: Proprietary
     url: https://b2portal.com/terms
@@ -1106,6 +1106,172 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IntakeDraftActionResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /reviews:
+    get:
+      tags:
+        - Developer API V1
+      summary: List open reviews
+      description: Lists open review records for one authorized location, newest creation first. Includes missing-customer holds that precede an RFQ. A review must have a verified source and location. Use reviewId to match rfq.review.required deliveries. A review can close or reopen between reads, so restart from page one to reconcile the current queue.
+      operationId: listOpenReviews
+      security:
+        - developerApiKey: []
+      x-required-scope: rfqs:read
+      parameters:
+        - name: locationId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: B2 Portal CoreBridge location ID granted to the API key.
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - OPEN
+            default: OPEN
+          description: Omit this filter or send OPEN. Closed reviews leave the list.
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+          description: Page size from 1 to 50. Defaults to 50.
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The reviews array includes reviewId, reviewKind, status, source, createdAt and reviewUrl. Both rfqId and intakeId can be null. Pass nextCursor as cursor with the same key and location until nextCursor is null. A page can hold fewer reviews than limit, or none, before the list ends.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenReviewPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /rfqs:
+    get:
+      tags:
+        - Developer API V1
+      summary: List RFQs
+      description: Returns RFQ summaries at one authorized location, newest creation first. The optional creation window includes createdFrom and excludes createdBefore. Supply timestamps with a time zone and an end strictly later than the start. Use GET /reviews for work awaiting a customer before an RFQ exists.
+      operationId: listRfqs
+      security:
+        - developerApiKey: []
+      x-required-scope: rfqs:read
+      parameters:
+        - name: locationId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: B2 Portal CoreBridge location ID granted to the API key.
+        - name: status
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[a-zA-Z0-9_-]+$
+          description: Exact status ID returned in an RFQ's status field. The shop sets this label by hand, so an RFQ can still read Draft after it reaches CoreBridge. Use state to follow the push.
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum:
+              - NEEDS_REVIEW
+              - READY_TO_PUSH
+              - PUSHING
+              - PUSH_FAILED
+              - IN_COREBRIDGE
+            description: Where the RFQ stands on its way into CoreBridge.
+          description: Lists only RFQs in this state. IN_COREBRIDGE means the push finished.
+        - name: createdFrom
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Inclusive creation time.
+        - name: createdBefore
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Exclusive creation time.
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+          description: Page size from 1 to 50. Defaults to 50.
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The rfqs array includes rfqId, rfqNumber, source, state, status, statusLabel, createdAt and updatedAt. Pass nextCursor as cursor with the same key, location and filters until nextCursor is null. A page can hold fewer RFQs than limit, or none, before the list ends.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RfqListPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2436,7 +2602,7 @@ paths:
       tags:
         - Developer API V1
       summary: Explicitly push an EVO RFQ to CoreBridge EVO
-      description: Creates a draft Estimate in CoreBridge EVO. Use rfqs:read to get the latest push.target from GET /rfqs/{rfqId}/evo and check progress. The push requires corebridge:push, an Idempotency-Key and the current target. An unresolved customer review, missing customer choice, blocking line or stale target returns 409. For a stale target, review the current RFQ and use a new idempotency key. Set confirmZeroPrice only to accept zero-priced lines. Set confirmLeaveOut only if you accept that CoreBridge may reject a line marked line_needs_corebridge. Creating an Estimate still requires at least one ready line. If every line needs CoreBridge, the push returns 409 even when push.stage is READY. The push attempts every line, the RFQ note and each file. PUSHED confirms the Estimate, lines, required custom fields and files. Save estimate.estimateId even if estimate.estimateNumber is null. For files_failed or fields_failed, inspect both files[] and customFields[]. HTTP 202 means B2 is checking the push. Do not resubmit. Wait for rfq.evo.pushed or rfq.evo.review_required, or GET the Location after Retry-After seconds with rfqs:read. For FAILED or REQUIRES_RECONCILIATION, review the RFQ. At NEEDS_REVIEW with a target, correct the problem and approve the latest target with a new idempotency key to finish the same Estimate. Without a target, follow push.recovery.message. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.
+      description: Creates a draft Estimate in CoreBridge EVO. Use rfqs:read to get the latest push.target from GET /rfqs/{rfqId}/evo and check progress. The push requires corebridge:push, an Idempotency-Key and the current target. An unresolved customer review, missing customer choice, blocking line or stale target returns 409. For a stale target, review the current RFQ and use a new idempotency key. Set confirmZeroPrice only to accept zero-priced lines. Set confirmLeaveOut only if you accept that CoreBridge may reject a line marked line_needs_corebridge. Creating an Estimate still requires at least one ready line. If every line needs a CoreBridge-only field, push.stage is NEEDS_REVIEW and the push returns 409. The push attempts every line, the RFQ note and each file. PUSHED confirms the Estimate, lines, required custom fields and files. Save estimate.estimateId even if estimate.estimateNumber is null. For files_failed or fields_failed, inspect both files[] and customFields[]. HTTP 202 means B2 is checking the push. Do not resubmit. Wait for rfq.evo.pushed or rfq.evo.review_required, or GET the Location after Retry-After seconds with rfqs:read. For FAILED or REQUIRES_RECONCILIATION, review the RFQ. At NEEDS_REVIEW with a target, correct the problem and approve the latest target with a new idempotency key to finish the same Estimate. Without a target, follow push.recovery.message. A call for an RFQ on the other platform answers 409 DEVELOPER_API_WRONG_PLATFORM with that platform; nothing falls back to Classic.
       operationId: pushEvoRfq
       security:
         - developerApiKey: []
@@ -4719,6 +4885,140 @@ components:
                 type:
                   - string
                   - 'null'
+    OpenReviewPage:
+      type: object
+      additionalProperties: false
+      required:
+        - reviews
+        - nextCursor
+      properties:
+        reviews:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - reviewId
+              - reviewKind
+              - status
+              - source
+              - rfqId
+              - intakeId
+              - createdAt
+              - reviewUrl
+            properties:
+              reviewId:
+                type: string
+                format: uuid
+              reviewKind:
+                type: string
+                description: For example, MISSING_CUSTOMER or CUSTOMER_CONFIRMATION.
+              status:
+                type: string
+                const: OPEN
+              source:
+                type: string
+                enum:
+                  - developer_api
+                  - quote_bot
+                  - email_direct
+                  - email_forwarded
+                  - portal_notes
+                  - portal_manual
+                  - mcp_notes
+                  - mcp_email_forward
+              rfqId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: Null while the request is held before RFQ creation.
+              intakeId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: Developer API intake ID when present. Other sources have no API intake ID.
+              createdAt:
+                type: string
+                format: date-time
+              reviewUrl:
+                type:
+                  - string
+                  - 'null'
+                format: uri
+                description: Signed-in operator destination.
+        nextCursor:
+          type:
+            - string
+            - 'null'
+          description: Pass this cursor with the same key, location and filters for the next page. Null ends the list.
+    RfqListPage:
+      type: object
+      additionalProperties: false
+      required:
+        - rfqs
+        - nextCursor
+      properties:
+        rfqs:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - rfqId
+              - rfqNumber
+              - source
+              - state
+              - status
+              - statusLabel
+              - createdAt
+              - updatedAt
+            properties:
+              rfqId:
+                type: string
+                format: uuid
+              rfqNumber:
+                type: string
+              source:
+                type: string
+                enum:
+                  - developer_api
+                  - quote_bot
+                  - email_direct
+                  - email_forwarded
+                  - portal_notes
+                  - portal_manual
+                  - mcp_notes
+                  - mcp_email_forward
+              state:
+                type: string
+                enum:
+                  - NEEDS_REVIEW
+                  - READY_TO_PUSH
+                  - PUSHING
+                  - PUSH_FAILED
+                  - IN_COREBRIDGE
+                description: Where the RFQ stands on its way into CoreBridge.
+              status:
+                type: string
+              statusLabel:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+              updatedAt:
+                type:
+                  - string
+                  - 'null'
+                format: date-time
+        nextCursor:
+          type:
+            - string
+            - 'null'
+          description: Pass this cursor with the same key, location and filters for the next page. Null ends the list.
     Rfq:
       type: object
       additionalProperties: false
@@ -4925,7 +5225,7 @@ components:
             - 'null'
           description: Cursor for the next page; null on the last page.
     LifecycleWebhookEvent:
-      description: Signed lifecycle webhook body. Historical and Developer API V1 deliveries may omit data.source.
+      description: Signed lifecycle webhook body. Historical and Developer API V1 deliveries may omit data.source. Subscribe to rfq.review.required for the sources and locations you use. When a review opens or reopens with a verified location, data.reviewId identifies it even if both api.intakeId and api.rfqId are null. Use GET /reviews to reconcile missed notifications.
       type: object
       required:
         - id
@@ -7646,6 +7946,22 @@ components:
       oneOf:
         - type: object
           additionalProperties: false
+          description: Use only a unit offered by unconfirmedSize.units after estimator confirmation.
+          required:
+            - kind
+            - unit
+          properties:
+            kind:
+              const: size_unit
+            unit:
+              enum:
+                - in
+                - ft
+                - mm
+                - cm
+                - m
+        - type: object
+          additionalProperties: false
           required:
             - kind
             - componentKey
@@ -7771,6 +8087,32 @@ components:
               maxLength: 300
         - type: object
           additionalProperties: false
+          description: Requires rfqs:write even for previews. The estimator confirmed this job's unit cost or its removal (null). Never infer the amount.
+          required:
+            - kind
+            - componentKey
+            - assemblyId
+            - amount
+            - estimatorConfirmed
+          properties:
+            kind:
+              const: cost_each
+            componentKey:
+              type: string
+              minLength: 1
+              maxLength: 200
+            assemblyId:
+              type: integer
+              minimum: 1
+            amount:
+              type:
+                - number
+                - 'null'
+              exclusiveMinimum: 0
+            estimatorConfirmed:
+              const: true
+        - type: object
+          additionalProperties: false
           required:
             - kind
             - partKey
@@ -7850,6 +8192,7 @@ components:
       additionalProperties: false
       required:
         - lineItemId
+        - unconfirmedSize
         - name
         - quantity
         - status
@@ -7865,6 +8208,35 @@ components:
         lineItemId:
           type: string
           format: uuid
+        unconfirmedSize:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - width
+                - height
+                - units
+              properties:
+                width:
+                  type:
+                    - number
+                    - 'null'
+                height:
+                  type:
+                    - number
+                    - 'null'
+                units:
+                  type: array
+                  items:
+                    enum:
+                      - in
+                      - ft
+                      - mm
+                      - cm
+                      - m
+                  minItems: 2
+                  maxItems: 2
+            - type: 'null'
         name:
           type: string
         quantity:
@@ -8274,6 +8646,11 @@ components:
             - 'null'
         awaitingQuote:
           type: boolean
+        costEach:
+          type:
+            - number
+            - 'null'
+          description: Job-specific cost. Only on editable components for rfqs:write callers. Null until entered.
         fields:
           type: array
           items:
@@ -8392,11 +8769,22 @@ components:
           required:
             - status
             - reason
+            - issues
           properties:
             status:
               const: unavailable
             reason:
               type: string
+            issues:
+              type: array
+              items:
+                enum:
+                  - machine_scrap
+                  - area_to_length
+                  - incomplete_build
+                  - cost_not_priced
+                  - formula_zero
+                  - formula_missing
     EvoLineBuild:
       type: object
       additionalProperties: false
@@ -8864,6 +9252,12 @@ components:
           const: EVO_V3
         orderNumber:
           type: string
+        locationIssue:
+          enum:
+            - location_not_connected
+            - rfq_location_mismatch
+            - location_unverified
+          description: B2 withholds draft prices and push.target if the assigned office is disconnected, differs from the company's office, or cannot be checked. Retry a temporary check failure. Otherwise verify the office and customer before starting a new push.
         lines:
           type: array
           items:
