@@ -16,6 +16,8 @@ The `latest` directory contains the current generally available contract for B2 
 
 The Developer API covers RFQ intake, file upload and download, review, draft changes, lifecycle webhooks and authorized pushes to CoreBridge.
 
+Use `GET /reviews` to list open reviews, including missing-customer reviews that have no RFQ yet. Match `rfq.review.required` deliveries to the list by `reviewId`. Use `GET /rfqs` to filter by state, status and creation date. `state` shows where an RFQ stands on its way into CoreBridge. Both lists require `rfqs:read` and one authorized B2 Portal location.
+
 Call `GET /rfqs/{rfqId}/platform` for each RFQ. A shop that moved to EVO can still have Classic estimates.
 
 - **Classic** supports account and contact lookup, new contact details at intake, QuickProducts, draft actions and a CoreBridge user directory for push attribution.
